@@ -7,6 +7,7 @@ export function configureToolEnvironment(projectRoot) {
     process.env.SITES_RUNTIME_ROOT || path.join(projectRoot, ".sites-runtime");
   const defaults = {
     CLOUDFLARE_CF_FETCH_ENABLED: "false",
+    VITE_CONFIG_NATIVE_IGNORE_WARNING: "true",
     WRANGLER_SEND_METRICS: "false",
     WRANGLER_WRITE_LOGS: "false",
     WRANGLER_LOG_PATH: path.join(runtimeRoot, "wrangler/logs"),

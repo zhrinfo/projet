@@ -1,11 +1,12 @@
+
 import { readFileSync } from "node:fs";
 import { nitro } from "nitro/vite";
 import vinext from "vinext";
 import { defineConfig } from "vite";
-import hostingConfig from "./.openai/hosting.json";
+import hostingConfig from "./.openai/hosting.json" with { type: "json" };
 import { readExecutionProfile } from "./scripts/execution-profile.mjs";
 import { configureToolEnvironment } from "./scripts/tool-environment.mjs";
-import { sites } from "./scripts/vite/sites-vite-plugin";
+import { sites } from "./scripts/vite/sites-vite-plugin.js";
 import { connectorPreview } from "./scripts/vite/connector-preview-plugin.mjs";
 
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
@@ -13,9 +14,10 @@ const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
 
 const { d1, r2 } = hostingConfig;
 
-// macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
 const managedLinux = readExecutionProfile() === "managed-linux";
+
+const isVercel = process.env.VERCEL === "1";
 
 const localBindingConfig = {
   main: "./worker/index.ts",
@@ -39,14 +41,23 @@ const localBindingConfig = {
     : [],
 };
 
-export default defineConfig(async ({ command }) => {
+export default defineConfig(async () => {
   configureToolEnvironment(process.cwd());
 
-  // Wrangler snapshots its log path while the Cloudflare plugin is imported.
-  const { cloudflare } = await import("@cloudflare/vite-plugin");
+  const { cloudflare } = !isVercel
+    ? await import("@cloudflare/vite-plugin")
+    : {};
 
   return {
-    define: { __SITE_INDEX__: JSON.stringify(readFileSync("public/index.html","utf8")), __SITE_GESTION__: JSON.stringify(readFileSync("public/gestion.html","utf8")) },
+    define: {
+      __SITE_INDEX__: JSON.stringify(
+        readFileSync("public/index.html", "utf8")
+      ),
+      __SITE_GESTION__: JSON.stringify(
+        readFileSync("public/gestion.html", "utf8")
+      ),
+    },
+
     server: {
       ...(managedLinux
         ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] }
@@ -55,42 +66,30 @@ export default defineConfig(async ({ command }) => {
         ? { watch: { useFsEvents: false, usePolling: true } }
         : {}),
     },
+
     plugins: [
       vinext(),
-      nitro(),
+
+      ...(isVercel ? [nitro({ preset: "vercel" })] : []),
+
       sites({ mockAuth: !managedLinux }),
+
       connectorPreview(),
-      cloudflare({
-        viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
-        inspectorPort: false,
-        config: {
-          ...localBindingConfig,
-          ...(command === "serve"
-            ? {
-                services: [
-                  {
-                    binding: "CONNECTORS",
-                    service: "sites-connector-preview",
-                    entrypoint: "ConnectorPreview",
-                  },
-                ],
-              }
-            : {}),
-        },
-        ...(command === "serve"
-          ? {
-              auxiliaryWorkers: [
-                {
-                  config: {
-                    name: "sites-connector-preview",
-                    main: "./scripts/connector-preview/worker.mjs",
-                    compatibility_date: "2026-05-15",
-                  },
-                },
-              ],
-            }
-          : {}),
-      }),
+
+      ...(cloudflare
+        ? [
+            cloudflare({
+              viteEnvironment: {
+                name: "rsc",
+                childEnvironments: ["ssr"],
+              },
+              inspectorPort: false,
+              config: {
+                ...localBindingConfig,
+              },
+            }),
+          ]
+        : []),
     ],
   };
 });
