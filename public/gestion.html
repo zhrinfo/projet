@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Mon espace — Bassma Chaabi</title>
+<link rel="icon" href="signature.svg">
+<style>
+:root{--ink:#4c0e19;--pink:#f1d8dc;--paper:#fff9f2}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Arial,Helvetica,sans-serif}
+header{background:#420c17;color:var(--paper);padding:14px 4vw;display:flex;gap:18px;align-items:center;flex-wrap:wrap}header img{width:38px}header strong{font:italic 24px Georgia,serif;margin-right:auto}header a{color:inherit}
+main{max-width:1080px;margin:auto;padding:32px 4vw 80px}h1{font-size:clamp(32px,4.5vw,54px);font-weight:500;letter-spacing:-.05em;line-height:1.05;margin:0 0 8px}h2{font:italic 30px Georgia,serif;margin:44px 0 6px}
+button,.btn{font:inherit;color:var(--ink);background:none;border:1px solid;border-radius:30px;min-height:42px;padding:7px 17px;cursor:pointer;text-decoration:none;display:inline-block}button.full,.btn.full{background:var(--ink);color:var(--paper);border-color:var(--ink)}button[disabled]{opacity:.5}
+:focus-visible{outline:2px solid;outline-offset:3px}
+article{border-top:1px solid #4c0e1960;padding:18px 0}article.new{background:var(--pink);padding:18px;border-radius:8px;border:0;margin-bottom:10px}
+article h3{margin:0 0 4px;font-size:19px}article p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;max-width:75ch}.meta{font-size:15px}.tag{display:inline-block;border:1px solid;border-radius:20px;padding:1px 11px;font-size:14px;margin-left:8px;vertical-align:2px}
+.acts{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}textarea,select{font:inherit;width:100%;max-width:75ch;padding:10px;border:1px solid #4c0e1980;border-radius:5px;background:#fff;color:var(--ink);margin-top:10px}select{width:auto;min-height:42px;margin:0}
+#info{padding:12px 16px;background:var(--pink);border-radius:8px;margin-top:18px}#info:empty{display:none}.empty{opacity:.8}
+</style></head><body><header><img src="signature.svg" alt=""><strong>Mon espace</strong><a href="/">Voir le site</a><button id="refresh" style="color:inherit">Actualiser</button></header>
+<main id="m"><p>Chargement…</p></main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const day=s=>new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(s.slice(0,10)+'T00:00Z'))+' à '+s.slice(11).replace(':',' h ')
+const got=s=>new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeStyle:'short'}).format(new Date(s))
+const mode=m=>m==='visio'?'En visio':'Par téléphone'
+let data,info=''
+// Réponse prête dans la messagerie de Bassma : rien ne part sans son clic.
+function mailto(x,sub,body){return 'mailto:'+encodeURIComponent(x.email)+'?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(body)}
+function answer(x,ok){const en=x.lang==='en',n=x.name,d=en?new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(x.slot.slice(0,10)+'T00:00Z'))+' at '+x.slot.slice(11)+' (Morocco time)':day(x.slot)+' (heure du Maroc)'
+ return ok?mailto(x,en?'Your appointment is confirmed':'Votre rendez-vous est confirmé',en?`Hello ${n},\n\nYour appointment is confirmed for ${d}.\n\nBassma Chaabi`:`Bonjour ${n},\n\nVotre rendez-vous est confirmé : ${d}.\n\nBassma Chaabi`):mailto(x,en?'About your appointment request':'Votre demande de rendez-vous',en?`Hello ${n},\n\nI am not available on ${d}. Which other time would suit you?\n\nBassma Chaabi`:`Bonjour ${n},\n\nJe ne suis pas disponible ${d}. Quel autre moment vous conviendrait ?\n\nBassma Chaabi`)}
+async function load(){
+ let r;try{r=await fetch('/api/admin')}catch{$('#m').innerHTML='<h1>Connexion impossible</h1><p>Vérifiez votre accès à Internet, puis actualisez.</p>';return}
+ if(r.status===401){$('#m').innerHTML='<h1>Espace réservé</h1><p>Connectez-vous avec le compte ChatGPT de Bassma pour lire les messages et les rendez-vous.</p><p><a class="btn full" href="/signin-with-chatgpt?return_to=%2Fgestion.html" target="_top">Se connecter</a></p>';return}
+ if(!r.ok){$('#m').innerHTML='<h1>Service indisponible</h1><p>La base de données ne répond pas. Réessayez dans un instant.</p>';return}
+ data=await r.json();draw()
+}
+const TAG={demande:'À confirmer',confirme:'Confirmé',refuse:'Refusé',bloque:'Bloqué'}
+function draw(){
+ const next=data.rdv.filter(x=>x.slot>=data.now&&x.status!=='refuse'),wait=next.filter(x=>x.status==='demande').length,fresh=data.messages.filter(x=>x.status==='nouveau').length
+ $('#m').innerHTML=`<h1>Bonjour Bassma</h1><p>${fresh} message${fresh>1?'s':''} non lu${fresh>1?'s':''}, ${wait} rendez-vous à confirmer.</p><div id="info" role="status">${info}</div>${data.mail?'':'<p>Les e-mails automatiques ne sont pas activés. Utilisez les boutons « Écrire » pour répondre depuis votre messagerie.</p>'}
+ <h2>Rendez-vous à venir</h2>${next.map(x=>x.status==='bloque'?`<article><h3>${day(x.slot)}<span class="tag">Bloqué</span></h3><div class="acts"><button onclick="act(this,{action:'liberer',id:${x.id}})">Rouvrir ce créneau</button></div></article>`:`<article class="${x.status==='demande'?'new':''}"><h3>${day(x.slot)}<span class="tag">${TAG[x.status]}</span></h3><div class="meta">${esc(x.name)} · ${esc(x.email)}${x.phone?' · '+esc(x.phone):''} · ${mode(x.mode)}</div>${x.topic?`<p>${esc(x.topic)}</p>`:''}${data.mail?`<textarea rows="2" id="n${x.id}" aria-label="Mot ajouté à l’e-mail" placeholder="Mot ajouté à l’e-mail, par exemple le lien de la visio"></textarea>`:''}<div class="acts">${x.status==='demande'?`<button class="full" onclick="act(this,{action:'confirme',id:${x.id}})">Confirmer</button>`:''}<button onclick="act(this,{action:'refuse',id:${x.id}})">${x.status==='demande'?'Refuser':'Annuler'}</button><a class="btn" href="${esc(answer(x,x.status==='confirme'))}">Écrire</a></div></article>`).join('')||'<p class="empty">Aucun rendez-vous à venir.</p>'}
+ <h2>Fermer un créneau</h2><p>Le créneau choisi disparaît du calendrier des visiteurs.</p><div class="acts"><select id="d" aria-label="Jour" onchange="hours()">${data.free.map((x,i)=>`<option value="${i}">${day(x.date+' 00:00').split(' à ')[0]}</option>`).join('')}</select><select id="h" aria-label="Heure"></select><button onclick="closeSlots(this)">Fermer ce créneau</button></div>
+ <h2>Messages</h2>${data.messages.map(x=>`<article class="${x.status==='nouveau'?'new':''}"><h3>${esc(x.subject||'Sans objet')}${x.status==='nouveau'?'<span class="tag">Non lu</span>':''}</h3><div class="meta">${esc(x.name)} · ${esc(x.email)} · ${got(x.created_at)}</div><p>${esc(x.body)}</p><div class="acts"><a class="btn full" href="${esc(mailto(x,'Re: '+(x.subject||(x.lang==='en'?'your message':'votre message')),(x.lang==='en'?'Hello ':'Bonjour ')+x.name+',\n\n'))}">Répondre</a><button onclick="act(this,{action:'${x.status==='nouveau'?'lu':'nouveau'}',id:${x.id}})">${x.status==='nouveau'?'Marquer comme lu':'Remettre en non lu'}</button></div></article>`).join('')||'<p class="empty">Aucun message pour le moment.</p>'}`
+ hours()
+}
+function hours(){const d=data.free[$('#d').value];$('#h').innerHTML=(d?'<option value="*">Toute la journée</option>':'')+(d?d.slots:[]).map(s=>`<option>${s}</option>`).join('')}
+async function closeSlots(b){
+ const d=data.free[$('#d').value];if(!d)return
+ const h=$('#h').value,all=h==='*'?d.slots:[h];b.disabled=true;let n=0
+ for(const s of all){try{const q=await fetch('/api/admin',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'bloquer',slot:d.date+' '+s})});if(q.ok)n++}catch{}}
+ info=n===all.length?(n>1?'Journée fermée.':'Créneau fermé.'):n+' créneau(x) fermé(s) sur '+all.length+'. Actualisez, puis réessayez.'
+ await load()
+}
+async function act(b,o){
+ b.disabled=true;const n=$('#n'+o.id);if(n)o.note=n.value
+ let r={},ok=false;try{const q=await fetch('/api/admin',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(o)});ok=q.ok;r=await q.json()}catch{}
+ info=!ok?'L’action n’a pas abouti. Actualisez, puis réessayez.':o.action==='confirme'?(r.mail?'Rendez-vous confirmé, e-mail envoyé.':'Rendez-vous confirmé. Prévenez la personne avec le bouton « Écrire ».'):o.action==='refuse'?(r.mail?'Demande refusée, e-mail envoyé. Le créneau est de nouveau libre.':'Demande refusée, le créneau est de nouveau libre. Aucun e-mail n’a été envoyé à la personne.'):o.action==='liberer'?'Créneau rouvert.':''
+ await load()
+}
+$('#refresh').onclick=()=>{info='';load()};load()
+</script></body></html>
