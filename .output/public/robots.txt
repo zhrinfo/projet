@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://bassma-chaabi-architecture-bc26.solaranvil65.chatgpt.site/sitemap.xml
