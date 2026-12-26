@@ -56,6 +56,7 @@ export default defineConfig(async ({ command }) => {
     },
     plugins: [
       vinext(),
+      nitro(),
       sites({ mockAuth: !managedLinux }),
       connectorPreview(),
       cloudflare({
